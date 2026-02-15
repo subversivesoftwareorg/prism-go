@@ -1,0 +1,19 @@
+# Prism Configuration
+
+server:
+  address: ":8088"
+
+logging:
+  directory: "./logs"
+  # Extra headers to log beyond defaults (Host, User-Agent, Method, Path, Timestamp)
+  # Uncomment to enable:
+  extra_headers:
+    - "Accept-Language"
+    - "Referer"
+    # - "Accept"
+    # - "Accept-Encoding"
+
+# Users - generate password hashes with: go run . hash-password
+users:
+  mkonda:
+    password_hash: "$2a$10$qSKde8uTy7/FwR7JNaNj1OZ8W/hWOXwMV56Jttq2kDvUSeZ.2lwBC"

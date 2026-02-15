@@ -1,0 +1,22 @@
+# Binary
+prism
+
+# Logs
+logs/
+
+# Config with secrets
+config.yaml
+
+# Git
+.git
+.gitignore
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Docker
+Dockerfile
+docker-compose.yaml
+.dockerignore

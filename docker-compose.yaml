@@ -1,0 +1,27 @@
+# Example docker-compose configuration for Prism
+#
+# Quick start:
+#   1. Generate a password hash: docker run --rm -it prism hash-password
+#   2. Set PRISM_USERS below with username:hash
+#   3. Run: docker-compose up -d
+
+services:
+  prism:
+    build: .
+    image: prism:latest
+    ports:
+      - "8080:8080"
+    environment:
+      # Required: Add users as "user1:hash1,user2:hash2"
+      # Generate hashes with: docker run --rm -it prism hash-password
+      - PRISM_USERS=${PRISM_USERS}
+      # Optional: Extra headers to log (comma-separated)
+      - PRISM_EXTRA_HEADERS=Accept-Language,Referer
+      # Optional: Listen address (default :8080)
+      # - PRISM_ADDRESS=:8080
+      # Optional: Log directory (default /data/logs)
+      # - PRISM_LOG_DIR=/data/logs
+    volumes:
+      # Persist logs to host
+      - ./logs:/data/logs
+    restart: unless-stopped
