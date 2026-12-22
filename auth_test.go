@@ -2,10 +2,12 @@ package main
 
 import (
 	"encoding/base64"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"testing"
+	"time"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -198,5 +200,58 @@ func TestProxyDoesNotForwardProxyCredentials(t *testing.T) {
 	}
 	if v := gotHeader.Get("Proxy-Connection"); v != "" {
 		t.Errorf("upstream received Proxy-Connection %q", v)
+	}
+}
+
+func TestAuthenticateUnknownUserTakesAsLongAsWrongPassword(t *testing.T) {
+	// If a request for an unknown username returns faster than a wrong
+	// password for a real one, response timing tells an attacker which
+	// usernames exist. Both paths should pay for a full bcrypt comparison.
+	if testing.Short() {
+		t.Skip("timing test skipped in -short mode")
+	}
+
+	hash, err := bcrypt.GenerateFromPassword([]byte("correct horse"), bcrypt.DefaultCost)
+	if err != nil {
+		t.Fatalf("hashing: %v", err)
+	}
+	a := NewAuthenticator(map[string]UserConfig{"alice": {PasswordHash: string(hash)}})
+
+	// Take the fastest of a few attempts to filter out scheduling noise.
+	fastest := func(user string) time.Duration {
+		best := time.Duration(math.MaxInt64)
+		for range 3 {
+			r := httptest.NewRequest(http.MethodGet, "http://example.com/", nil)
+			r.Header.Set("Proxy-Authorization", basicAuth(user, "wrong"))
+			start := time.Now()
+			if _, ok := a.Authenticate(r); ok {
+				t.Fatalf("Authenticate(%q, wrong password) succeeded", user)
+			}
+			best = min(best, time.Since(start))
+		}
+		return best
+	}
+
+	known := fastest("alice")
+	unknown := fastest("mallory")
+	t.Logf("wrong password for known user: %v; unknown user: %v", known, unknown)
+
+	// The two should be roughly equal. Allow a wide margin so the test is
+	// not flaky on a busy machine; without the dummy comparison the gap is
+	// several orders of magnitude.
+	if unknown < known/4 {
+		t.Errorf("unknown user rejected in %v, but a wrong password for a known user took %v: response time reveals which usernames exist", unknown, known)
+	}
+}
+
+func TestDummyHashIsUsable(t *testing.T) {
+	// A malformed dummy hash would make CompareHashAndPassword return early
+	// and quietly bring back the timing difference.
+	cost, err := bcrypt.Cost(dummyHash)
+	if err != nil {
+		t.Fatalf("dummyHash is not a valid bcrypt hash: %v", err)
+	}
+	if cost != bcrypt.DefaultCost {
+		t.Errorf("dummyHash cost = %d, want bcrypt.DefaultCost (%d) to match hashes from 'prism hash-password'", cost, bcrypt.DefaultCost)
 	}
 }
