@@ -12,6 +12,12 @@ type Authenticator struct {
 	users map[string]string // username -> password hash
 }
 
+// dummyHash is checked when the username is unknown, so that a failed login
+// costs one bcrypt comparison whether or not the user exists. Without it,
+// response time reveals which usernames are configured. It hashes a random,
+// discarded value at bcrypt.DefaultCost, the cost "prism hash-password" uses.
+var dummyHash = []byte("$2a$10$tK13GetRoboC2f00FHvCo.8AIs5L8Yf4ySM89jHG8W6V3z.Y8eynq")
+
 func NewAuthenticator(users map[string]UserConfig) *Authenticator {
 	userMap := make(map[string]string)
 	for username, cfg := range users {
@@ -50,6 +56,8 @@ func (a *Authenticator) Authenticate(r *http.Request) (string, bool) {
 
 	hash, ok := a.users[username]
 	if !ok {
+		// Spend the same time as a real check; see dummyHash.
+		_ = bcrypt.CompareHashAndPassword(dummyHash, []byte(password))
 		return "", false
 	}
 
